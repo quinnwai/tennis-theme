@@ -104,6 +104,11 @@ async function ballAgainstEnd(page: Page, L: Layout, r: number, faceLeft: number
  * (`.v6-front`, over everything) is hidden for both shots, so that only what the bag hides counts: its handle stands near the bag's end.
  */
 async function inView(page: Page, b: Ball) {
+  return (await inViewDetail(page, b, [])).share;
+}
+
+/** As `inView`, and also how many points of the ball's disc lie inside `silhouette` (page px, 1.5 px clear of its edge) yet show the ball. */
+async function inViewDetail(page: Page, b: Ball, silhouette: Pt[]) {
   await page.evaluate(() => ((document.querySelector(".v6-front") as HTMLElement).style.visibility = "hidden"));
   const clip = { x: Math.floor(b.x - b.r - 2), y: Math.floor(b.y - b.r - 2), width: Math.ceil(2 * b.r + 4), height: Math.ceil(2 * b.r + 4) };
   await drawn(page);
@@ -115,7 +120,21 @@ async function inView(page: Page, b: Ball) {
   await page.evaluate(() => ((document.querySelector(".v6-front") as HTMLElement).style.visibility = ""));
   await drawn(page);
   return page.evaluate(
-    async ({ shown, without, b, clip }) => {
+    async ({ shown, without, b, clip, silhouette }) => {
+      // inside the convex `silhouette`, by at least 1.5 px
+      const inside = (x: number, y: number) => {
+        if (silhouette.length < 3) return false;
+        let sign = 0;
+        for (let i = 0; i < silhouette.length; i++) {
+          const [ax, ay] = silhouette[i];
+          const [bx, by] = silhouette[(i + 1) % silhouette.length];
+          const cross = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / (Math.hypot(bx - ax, by - ay) || 1);
+          if (Math.abs(cross) < 1.5) return false;
+          if (sign === 0) sign = Math.sign(cross);
+          else if (Math.sign(cross) !== sign) return false;
+        }
+        return true;
+      };
       const pixels = async (png: string) => {
         const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
         const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
@@ -126,6 +145,7 @@ async function inView(page: Page, b: Ball) {
       const B = await pixels(without);
       let all = 0;
       let seen = 0;
+      let leaks = 0;
       for (let y = 0; y < A.height; y++)
         for (let x = 0; x < A.width; x++) {
           const dx = clip.x + x + 0.5 - b.x;
@@ -133,11 +153,14 @@ async function inView(page: Page, b: Ball) {
           if (dx * dx + dy * dy > (b.r - 1) ** 2) continue; // inside the disc, clear of its anti-aliased edge
           all++;
           const i = 4 * (y * A.width + x);
-          if (Math.abs(A.data[i] - B.data[i]) + Math.abs(A.data[i + 1] - B.data[i + 1]) + Math.abs(A.data[i + 2] - B.data[i + 2]) > 40) seen++;
+          if (Math.abs(A.data[i] - B.data[i]) + Math.abs(A.data[i + 1] - B.data[i + 1]) + Math.abs(A.data[i + 2] - B.data[i + 2]) > 40) {
+            seen++;
+            if (inside(clip.x + x + 0.5, clip.y + y + 0.5)) leaks++;
+          }
         }
-      return seen / all;
+      return { share: seen / all, leaks };
     },
-    { shown, without, b, clip },
+    { shown, without, b, clip, silhouette },
   );
 }
 
@@ -169,6 +192,26 @@ test.describe("the bag's left end", () => {
       }
     });
   }
+
+  test("no part of a ball against the end that lies inside the bag's drawn outline shows (QWW-122)", async ({ page }) => {
+    test.setTimeout(180_000);
+    for (const open of [false, true]) {
+      for (const size of WINDOWS) {
+        const at = `${size.width}x${size.height}, the bag ${open ? "open" : "shut"}`;
+        const { L, r, faceLeft } = await bagPage(page, size, open);
+        const b = await ballAgainstEnd(page, L, r, faceLeft);
+        // the bag as drawn: its front panel and the depth it is carried back by, as one convex outline, page px
+        const silhouette = await page.evaluate(async (L: Layout) => {
+          const art = await import(/* @vite-ignore */ "/src/v6/art.ts");
+          const F = art.sampleF() as Pt[];
+          const all = [...F, ...F.map((p) => [p[0] + art.BAG_D[0], p[1] + art.BAG_D[1]] as Pt)];
+          return (art.hull(all) as Pt[]).map((p) => [L.bagAt[0] + (p[0] - art.BAG_ANCHOR[0]) * L.k, L.bagAt[1] + p[1] * L.k] as Pt);
+        }, L);
+        const { leaks } = await inViewDetail(page, b, silhouette);
+        expect(leaks, `no point of the ball's disc inside the bag's drawn outline shows its colour at ${at}`).toBe(0);
+      }
+    }
+  });
 
   test("a ball just left of the end, or on top of the bag, is wholly in view", async ({ page }) => {
     test.setTimeout(180_000);
