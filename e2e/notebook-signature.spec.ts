@@ -133,6 +133,15 @@ test.describe("the notebook's signature ball", () => {
     });
   }
 
+  test("at 1280x800 the ball and the sign-off are still on the right-hand page, under the words (QWW-123)", async ({ page }) => {
+    await openAt(page, { width: 1280, height: 800 });
+    const s = await lastSpread(page);
+    expect(s.ball, "the ball shows").not.toBeNull();
+    expect(s.ball!.x0, "the ball is on the right-hand page, right of the last line's left edge").toBeGreaterThanOrEqual(s.lastLine.x0 - 1);
+    expect(s.ball!.y0, "the ball is under the last line").toBeGreaterThanOrEqual(s.lastLine.y1 - 0.5);
+    for (const line of s.visibleLines) expect(overlap(line, s.ball!) || overlap(line, s.sign!), "nothing covers the words").toBe(false);
+  });
+
   test("resized while open, 280 to 335 px tall and back, the ball and the sign-off stay after the last words at every step (QWW-116)", async ({ page }) => {
     test.setTimeout(120_000);
     await openAt(page, { width: 750, height: 280 });
