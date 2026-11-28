@@ -396,6 +396,11 @@ export function bagFront(zip: number): string {
 export function bagOutline(): P[] {
   return hull(shift(sampleF(), D[0] * 0.5, D[1] * 0.5));
 }
+/** The bag as drawn, front panel and the depth it is carried back by, as one convex outline. Bag mm. */
+export function bagSilhouette(): P[] {
+  const F = sampleF();
+  return hull([...F, ...shift(F, D[0], D[1])]);
+}
 /** The top of the bag's outline at x (bag mm), half way back, or null past its ends. */
 export function bagTopAt(x: number): number | null {
   const pts = along(0.5);
