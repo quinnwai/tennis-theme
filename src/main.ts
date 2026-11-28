@@ -283,13 +283,15 @@ function main(): void {
     if (game.match.found && entry === "point") scorePoint();
   }
 
-  /** A counted throw: you win a point, to applause, and the score flashes. The third wins the match, and the stats follow. */
+  /** A counted throw: you win a point, to applause, and the score flashes. The third wins the match (to the cheer, not the applause), and the stats follow. After a win a counted throw still gets the applause, and changes nothing. */
   function scorePoint(): void {
     const result = game.match.point();
-    if (result === "over") return;
-    game.board.update(game.match, true);
-    if (readSound() === "on") heard.push("applause");
-    sound.play("applause");
+    if (result !== "over") game.board.update(game.match, true);
+    // The winning point is the cheer's alone; the applause is for the first two points and for counted throws after the win.
+    if (result !== "won") {
+      if (readSound() === "on") heard.push("applause");
+      sound.play("applause");
+    }
     if (result === "won") {
       tally.wonAt = simMs;
       celebrate();
