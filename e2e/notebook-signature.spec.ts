@@ -121,6 +121,18 @@ test.describe("the notebook's signature ball", () => {
     });
   }
 
+  // QWW-123: the ball and the sign-off go on the page the words end on, left or right, when there is room under the last line
+  for (const size of [{ width: 750, height: 280 }, { width: 852, height: 282 }]) {
+    test(`at ${size.width}x${size.height} the words end on a left-hand page with room, and the ball and sign-off sit under the last line on that page (QWW-123)`, async ({ page }) => {
+      await openAt(page, size);
+      await expectSignedAfterTheWords(page, `${size.width}x${size.height}`);
+      const s = await lastSpread(page);
+      expect(s.ball!.y0, "the ball is under the last line").toBeGreaterThanOrEqual(s.lastLine.y1 - 0.5);
+      expect(s.ball!.x0, "the ball is on the page the last line is on, not the next").toBeLessThan(s.lastLine.x0 + 150);
+      expect(s.sign!.x1, "the sign-off is on that page too").toBeLessThan(s.lastLine.x0 + 300);
+    });
+  }
+
   test("resized while open, 280 to 335 px tall and back, the ball and the sign-off stay after the last words at every step (QWW-116)", async ({ page }) => {
     test.setTimeout(120_000);
     await openAt(page, { width: 750, height: 280 });
