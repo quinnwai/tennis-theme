@@ -439,26 +439,29 @@ export function mountNotebook(opts: { onClosed(): void; onOpened?(): void; reduc
     const last = lines[lines.length - 1];
     // the rule the last line sits on (the words start on rule 1; rule 0, the header line, stays empty)
     let line = last ? Math.floor((last.y0 + last.y1) / 2 / RULE_GAP) + 1 : RULES.length;
-    // The ball goes on a right-hand page: the page the words end on, or the next one if they end on a left-hand page and there is one.
+    // The ball goes on the page the words end on, left or right, if there is room under the last line; if not, on the next page when there is one.
     let col = last ? Math.round(last.x0 / pitch) : 0;
-    if (PAGED && col % 2 === 0 && col < 3) {
+    // The ball sits on the third rule under the last line, or on the page's last rule if that comes first. It is as big as the
+    // room under the words allows, up to radius 16 (22 in the stills' bigger scale), and left out if that is under 11.
+    const radiusAt = (from: number) => Math.min(16, (ruleY(Math.min(from + 3, RULES.length - 1)) - ruleY(from) - 8) / 2);
+    if (PAGED && last && radiusAt(line) < 11 && col < 3) {
       col++;
       line = 0;
     }
-    const onRight = !!last && col % 2 === 1;
-    // The ball sits on the third rule under the last line, or on the page's last rule if that comes first. It is as big as the
-    // room under the words allows, up to radius 16 (22 in the stills' bigger scale), and left out if that is under 11.
     const sit = Math.min(line + 3, RULES.length - 1);
-    const r = Math.min(16, (ruleY(sit) - ruleY(line) - 8) / 2);
-    ballShown = fitsNow && onRight && r >= 11;
-    // The sign-off ends at the page's right margin; on a narrow page the ball moves left so that it stays clear of the sign-off's start.
-    const signStart = RP + PW - 18 - SIGN_EM * fontPx;
-    const ballX = Math.min(RP + 150, signStart - 6 - r);
+    const r = radiusAt(line);
+    ballShown = fitsNow && !!last && r >= 11;
+    // The sign-off ends at the page's right margin (a little more in on a left-hand page, clear of the rings); on a narrow page the
+    // ball moves left so that it stays clear of the sign-off's start.
+    const pageX = col % 2 === 0 ? LP : RP;
+    const signEnd = pageX + PW - (col % 2 === 0 ? 36 : 18);
+    const signStart = signEnd - SIGN_EM * fontPx;
+    const ballX = Math.min(pageX + 150, signStart - 6 - r);
     ballSpread = Math.floor(col / 2);
     doodleBox.innerHTML = ballShown
       ? `<g transform="translate(${f(ballX)} ${f(ruleY(sit) - r - 1)}) scale(${(r / 22).toFixed(3)})">${doodle(0, 0)}</g>` +
         // the sign-off, in the same pen, on the ball's line and flush with the page's right margin
-        `<text class="v6-nb-sign" x="${f(RP + PW - 18)}" y="${f(ruleY(sit) - 3)}" text-anchor="end" font-family="Caveat, cursive" font-weight="500" font-size="${fontPx}" fill="${C.navy}">- Quinn Wai</text>`
+        `<text class="v6-nb-sign" x="${f(signEnd)}" y="${f(ruleY(sit) - 3)}" text-anchor="end" font-family="Caveat, cursive" font-weight="500" font-size="${fontPx}" fill="${C.navy}">- Quinn Wai</text>`
       : "";
     setSpread(spreadNo);
   }
