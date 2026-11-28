@@ -667,6 +667,50 @@ test.describe("the notebook", () => {
     });
   }
 
+  // QWW-124: the page arrow you can turn to is the name's white at full opacity; the one with nowhere to go stays faint (0.35 of that).
+  for (const size of [
+    { width: 750, height: 280 },
+    { width: 852, height: 282 },
+  ]) {
+    test(`at ${size.width}x${size.height} the arrow you can turn to is bright white and the other stays faint (QWW-124)`, async ({ page }) => {
+      const type = await notebookAt(page, size);
+      expect(type.paged, "two spreads in this window").toBe(true);
+      const dialog = notebookDialog(page);
+      const at = `${size.width}x${size.height}`;
+      /** Each arrow's computed colour and its effective opacity (its own times its parents', up to the notebook). */
+      const look = () =>
+        dialog.evaluate((d) => {
+          const read = (re: RegExp) => {
+            const el = [...d.querySelectorAll<HTMLButtonElement>("button")].find((b) => re.test(b.getAttribute("aria-label") ?? ""))!;
+            let o = 1;
+            for (let e: HTMLElement | null = el; e && e !== d; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+            return { color: getComputedStyle(el).color.replace(/\s/g, ""), opacity: o };
+          };
+          const white = getComputedStyle(document.documentElement).getPropertyValue("--white").trim();
+          const probe = document.createElement("i");
+          probe.style.color = white;
+          d.appendChild(probe);
+          const nameWhite = getComputedStyle(probe).color.replace(/\s/g, "");
+          probe.remove();
+          return { back: read(/Turn back/), next: read(/Turn to the next page/), nameWhite };
+        });
+      await expect.poll(() => dialog.evaluate((el) => el.getAnimations({ subtree: true }).some((a) => a.playState === "running"))).toBe(false);
+      await page.mouse.move(1, 1); // off the arrows, so neither is lit by the pointer
+      const first = await look();
+      expect(first.next.color, `first spread: the right arrow is the name's white at ${at}`).toBe(first.nameWhite);
+      expect(first.next.opacity, `first spread: the right arrow is at full opacity at ${at}`).toBe(1);
+      expect(first.back.opacity, `first spread: the left arrow is at most 0.35 at ${at}`).toBeLessThanOrEqual(0.35);
+      await dialog.getByRole("button", { name: /Turn to the next page/ }).click();
+      await expect.poll(async () => (await sandbox<{ spread: number }>(page, "notebook()")).spread).toBe(1);
+      await page.mouse.move(1, 1);
+      await expect.poll(() => dialog.evaluate((el) => el.getAnimations({ subtree: true }).some((a) => a.playState === "running"))).toBe(false);
+      const second = await look();
+      expect(second.back.color, `last spread: the left arrow is the name's white at ${at}`).toBe(second.nameWhite);
+      expect(second.back.opacity, `last spread: the left arrow is at full opacity at ${at}`).toBe(1);
+      expect(second.next.opacity, `last spread: the right arrow is at most 0.35 at ${at}`).toBeLessThanOrEqual(0.35);
+    });
+  }
+
   test("it is credited in the credits", async ({ page }) => {
     await page.getByRole("button", { name: "Credits", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Credits" })).toContainText("the notebook: Carmen Sandiego's Great Chase Through Time");
