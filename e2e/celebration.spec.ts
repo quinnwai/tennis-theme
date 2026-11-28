@@ -43,6 +43,8 @@ interface Trophy {
 interface Game {
   found: boolean;
   won: boolean;
+  you: string;
+  them: string;
   heard: string[];
   log: LogEntry[];
   trophy: Trophy | null;
@@ -207,6 +209,76 @@ test.describe("a later win", () => {
     await page.reload();
     await page.waitForFunction("window.__sandbox && window.__sandbox.balls().length === 2");
     expect((await game(page)).trophy).toBeNull();
+  });
+});
+
+// ---- QWW-125 (testing fixes 4/4): the applause belongs to the first two points and to counted throws after a win ----
+// As in the prototype: the winning point plays only the cheer's two layers (no applause); a counted throw after the win plays the applause
+// and changes nothing on the board, until Play again; a throw that does not count plays nothing.
+
+test.describe("the applause and the cheer (QWW-125)", () => {
+  const applauses = (g: Game) => g.heard.filter((h) => h === "applause").length;
+
+  /** Let a ball fall straight into the open can from just above its mouth: too close, so it does not count. */
+  async function dropInto(page: Page) {
+    const c = (await sandbox<any[]>(page, "cans()"))[0];
+    const mouth = { x: c.x + Math.sin(c.angle) * (c.height / 2), y: c.y - Math.cos(c.angle) * (c.height / 2) };
+    await sandbox(page, `launch(${mouth.x}, ${mouth.y - 30}, 0, 0)`);
+    await run(page, 2);
+  }
+
+  test("points 1 and 2 play the applause once each; the winning point plays the cheer, then its second layer 0.5 s later, and no applause", async ({ page }) => {
+    await findGame(page);
+    const from = (await game(page)).log.length;
+    await sandbox(page, "scorePoint()");
+    expect(applauses(await game(page)), "point 1: applause").toBe(1);
+    await sandbox(page, "scorePoint()");
+    expect(applauses(await game(page)), "point 2: applause").toBe(2);
+    await sandbox(page, "scorePoint()");
+    const g = await until(page, () => game(page), (g) => g.log.slice(from).some((e) => e.event === "cheer-fx"), "the second layer", 3, 0.1);
+    expect(applauses(g), "the winning point adds no applause").toBe(2);
+    expect(g.heard.filter((h) => h === "cheer")).toHaveLength(1);
+    expect(g.heard.filter((h) => h === "cheer-fx")).toHaveLength(1);
+    const log = g.log.slice(from);
+    expect(Math.abs(when(log, "cheer-fx")!.t - when(log, "won")!.t - 0.5), "0.5 s later (within 50 ms)").toBeLessThan(0.05);
+  });
+
+  test("after the win, a counted throw plays the applause once and leaves the board alone; a throw that does not count plays nothing", async ({ page }) => {
+    await findGame(page);
+    await win(page);
+    const before = await game(page);
+    await sandbox(page, "scorePoint()");
+    const after = await game(page);
+    expect(applauses(after) - applauses(before), "one applause").toBe(1);
+    expect([after.you, after.them], "the board is unchanged").toEqual([before.you, before.them]);
+    expect(after.won).toBe(true);
+    expect(after.heard.filter((h) => h === "cheer")).toHaveLength(1);
+
+    const heardBefore = after.heard.length;
+    await dropInto(page);
+    const last = await game(page);
+    expect((last as any).lastEntry, "the throw was judged as not counting").not.toBe("point");
+    expect(last.heard.length, "nothing heard").toBe(heardBefore);
+  });
+
+  test("after Play again, the next point plays the applause as point 1 and the board moves", async ({ page }) => {
+    await findGame(page);
+    await win(page);
+    await playAgain(page).click();
+    const before = await game(page);
+    await sandbox(page, "scorePoint()");
+    const after = await game(page);
+    expect(applauses(after) - applauses(before)).toBe(1);
+    expect(after.won, "not won yet").toBe(false);
+    expect([after.you, after.them]).not.toEqual([before.you, before.them]);
+  });
+
+  test("with the sound off, none of these is heard", async ({ page }) => {
+    await page.getByRole("button", { name: /^Sound/ }).click();
+    await findGame(page);
+    await win(page);
+    await sandbox(page, "scorePoint()");
+    expect((await game(page)).heard).toEqual([]);
   });
 });
 
