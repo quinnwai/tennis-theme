@@ -55,6 +55,11 @@
   position: absolute;
 }
 
+/* The arrow you can turn to is the name's white; the disabled one below stays faint. (QWW-124) */
+.v6-notebook .v6-nb-turn:not(:disabled) {
+  color: var(--white);
+}
+
 .v6-notebook .v6-nb-turn:disabled {
   opacity: 0.35;
   cursor: default;
