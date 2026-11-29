@@ -19,5 +19,5 @@ test("the icons are sized for the canvas as it is now, even when it changes with
   await expect.poll(() => iconSize(page)).toBe("20px"); // the smallest icon: the page follows the canvas
   await page.evaluate(() => (document.querySelector("canvas")!.style.height = "")); // the stylesheet's height again
   await expect.poll(() => iconSize(page)).toBe("28px");
-  await expect.poll(() => page.evaluate(() => document.querySelector(".chip.toggle")!.getBoundingClientRect().width)).toBe(36);
+  await expect.poll(() => page.evaluate(() => document.querySelector(".chip.toggle")!.getBoundingClientRect().width)).toBe(await page.evaluate(() => (matchMedia("(pointer: coarse)").matches ? 44 : 36))); // icon + 8 px, and 44 at least on a touch screen
 });
