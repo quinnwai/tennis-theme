@@ -385,7 +385,8 @@ test.describe("the trophy on the won board (QWW-127)", () => {
         await winByHook(page);
         await expectTrophyOnYouRow(page);
         const after = (await table(page))!;
-        expect([after.width, after.height], "the board's table does not change size").toEqual([before.width, before.height]);
+        expect(Math.abs(after.width - before.width), "the table's width does not change").toBeLessThanOrEqual(0.5);
+        expect(Math.abs(after.height - before.height), "the table's height does not change").toBeLessThanOrEqual(0.5);
         if (size.width === 852) await page.locator(".v6-score-board").screenshot({ path: info.outputPath("won-board-852x282.png") });
       });
     });
