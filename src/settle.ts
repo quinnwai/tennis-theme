@@ -261,6 +261,10 @@ interface ContactPoint {
   jt: number;
   /** The ball it is with, if it is one. */
   ball?: number;
+  /** A side wall of the court: a can thrown into it comes back off it (`params.canWallRestitution`). */
+  wall?: boolean;
+  /** The speed this contact is to leave at, along its normal: set at the start of a step, from how fast the can was coming in. */
+  bounce?: number;
 }
 
 /** How far into the outline nearby a can's corner is looked for: well past any step's worth of travel. */
@@ -271,8 +275,8 @@ function canContacts(b: SettleBody, world: SettleWorld): ContactPoint[] {
   const s = Math.sin(b.a);
   const out: ContactPoint[] = [];
   const floor = world.floor ?? 0;
-  const add = (px: number, py: number, nx: number, ny: number, pen: number, ground: boolean, ball?: number) =>
-    out.push({ px, py, nx, ny, pen, ground, rx: px - b.x, ry: py - b.y, jn: 0, jt: 0, ball });
+  const add = (px: number, py: number, nx: number, ny: number, pen: number, ground: boolean, ball?: number, wall?: boolean) =>
+    out.push({ px, py, nx, ny, pen, ground, rx: px - b.x, ry: py - b.y, jn: 0, jt: 0, ball, wall });
   const ext = b.hw + b.hh;
   const box = { minX: b.x - ext, maxX: b.x + ext, minY: b.y - ext, maxY: b.y + ext };
   const near = world.solids.filter(
@@ -291,8 +295,8 @@ function canContacts(b: SettleBody, world: SettleWorld): ContactPoint[] {
     if (y < floor) add(x, y, 0, 1, floor - y, true);
     // no ceiling: like a ball, a can thrown up goes above the window and comes back down. The side walls stop at the window's top, and only hold a can whose middle is still on the court side (one coming down past a wall is on its way out)
     if (y <= world.height) {
-      if (x < 0 && b.x >= 0) add(x, y, 1, 0, -x, false);
-      if (x > world.width && b.x <= world.width) add(x, y, -1, 0, x - world.width, false);
+      if (x < 0 && b.x >= 0) add(x, y, 1, 0, -x, false, undefined, true);
+      if (x > world.width && b.x <= world.width) add(x, y, -1, 0, x - world.width, false, undefined, true);
     }
     for (const sd of near) {
       const hit = nearestOutline(sd, x, y, MARGIN);
@@ -404,6 +408,13 @@ function bodyStep(b: SettleBody, h: number, world: SettleWorld, K: SettleConstan
     else b.prop = true;
     if (ct.ball !== undefined && !b.touching.includes(ct.ball)) b.touching.push(ct.ball);
   }
+  // A side wall gives a can back some of the speed it came in at, as it does a ball. Only a hit hard enough that the can would not just
+  // lean on it (`lockV`): a can drifting up to a wall, or scraping up it on its way over the top, comes in slower and just stops.
+  for (const ct of cs) {
+    if (!ct.wall) continue;
+    const into = (b.vx - b.w * ct.ry) * ct.nx + (b.vy + b.w * ct.rx) * ct.ny;
+    if (into < -K.lockV) ct.bounce = -into * params.canWallRestitution;
+  }
   const im = 1;
   const ii = 12 / ((2 * b.hw) ** 2 + (2 * b.hh) ** 2);
   for (let it = 0; it < ITERATIONS; it++) {
@@ -412,7 +423,7 @@ function bodyStep(b: SettleBody, h: number, world: SettleWorld, K: SettleConstan
       const vpy = b.vy + b.w * ct.rx;
       const vn = vpx * ct.nx + vpy * ct.ny;
       const rn = ct.rx * ct.ny - ct.ry * ct.nx;
-      let dj = -vn / (im + rn * rn * ii);
+      let dj = ((ct.bounce ?? 0) - vn) / (im + rn * rn * ii);
       const jn = Math.max(ct.jn + dj, 0);
       dj = jn - ct.jn;
       ct.jn = jn;
@@ -520,7 +531,9 @@ export function newBody(pose: Pose, vx: number, vy: number, w: number, hw: numbe
 export function settleFrame(b: SettleBody, world: SettleWorld, K: SettleConstants): boolean {
   b.ground = false;
   b.prop = false;
-  for (let i = 0; i < SUBSTEPS; i++) bodyStep(b, FRAME / SUBSTEPS, world, K);
+  // a can sent back off a side wall this frame is not leaning on it: it is on its way off, however it lies
+  let rebounded = false;
+  for (let i = 0; i < SUBSTEPS; i++) rebounded = bodyStep(b, FRAME / SUBSTEPS, world, K).some((ct) => ct.bounce !== undefined) || rebounded;
   b.t += FRAME;
   if (b.ground && b.lean === null) b.lean = Math.abs(wrap(b.a)) < 0.5 ? leanDir(b, world, K) : 0;
   // a gentle push toward the prop: tipping to the right (1) is clockwise, a falling angle
@@ -530,7 +543,7 @@ export function settleFrame(b: SettleBody, world: SettleWorld, K: SettleConstant
   }
   // lean lock: standing on a surface and resting against something, tilted, not moving fast
   const tilt = Math.abs(wrap(b.a));
-  if (b.ground && b.prop && tilt > 0.12 && tilt < 1.35 && Math.abs(b.w) < K.lockW && Math.hypot(b.vx, b.vy) < K.lockV) {
+  if (!rebounded && b.ground && b.prop && tilt > 0.12 && tilt < 1.35 && Math.abs(b.w) < K.lockW && Math.hypot(b.vx, b.vy) < K.lockV) {
     b.vx = 0;
     b.vy = 0;
     b.w = 0;

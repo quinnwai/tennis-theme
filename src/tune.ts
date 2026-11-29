@@ -45,6 +45,7 @@ export const FIELDS: Field[] = [
   ["canTapPx", "can: a press moving more is a drag (px)", 2, 30, 1],
   ["canBallReachPx", "can: ball reach before a can (px)", 0, 40, 1],
   ["canReachPx", "can: reach round its outline (px)", 0, 40, 1],
+  ["canWallRestitution", "can: bounce off a side wall (0 to 1)", 0, 1, 0.05],
   ["zipMs", "bag: zip runs all the way in (ms)", 0, 1500, 20],
   ["zipSnap", "bag: zip runs on past this far (0 to 1)", 0.3, 1, 0.01],
   ["riseMs", "bag: what is in it rises in (ms)", 0, 1500, 20],

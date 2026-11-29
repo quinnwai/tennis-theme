@@ -96,6 +96,7 @@ export const params = {
   canTapPx: 8,
   canBallReachPx: 16,
   canReachPx: 14,
+  canWallRestitution: 0.5, // how much of its speed a can thrown at a side wall keeps coming back off it (a ball keeps `restitution`); needs Quinn-Wai's call, judged by eye
 
   // Scoring (QWW-99). A ball let go at least throwSpeed m/s was thrown, slower it was only dropped. A throw scores when it goes into a can
   // that is at least shotDistance of the window's width from where it was let go, in a straight line in any direction. A can leaning
