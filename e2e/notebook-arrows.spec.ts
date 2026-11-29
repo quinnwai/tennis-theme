@@ -84,12 +84,22 @@ for (const size of [
     expect(first.back.share, `first spread: the left arrow is at most a quarter of the way from the navy to white at ${at}`).toBeLessThanOrEqual(0.25);
     await notebookDialog(page).getByRole("button", { name: /Turn to the next page/ }).click();
     await expect.poll(async () => (await sandbox<{ spread: number }>(page, "notebook()")).spread).toBe(1);
-    await page.mouse.move(1, 1);
-    await expect.poll(() => notebookDialog(page).evaluate((el) => el.getAnimations({ subtree: true }).some((a) => a.playState === "running"))).toBe(false);
-    const last = await pixels(page);
+    const settled = () => expect.poll(() => notebookDialog(page).evaluate((el) => el.getAnimations({ subtree: true }).some((a) => a.playState === "running"))).toBe(false);
+    // The pointer is still on the arrow just tapped, which is now the disabled one. On a phone that is how it stays (Safari's sticky hover), and
+    // `.chip:hover` must not light it.
+    await settled();
+    const tapped = await pixels(page);
     if (size.width === 852) await page.screenshot({ path: `shots/${info.project.name}-last-spread.png` });
-    for (const ch of last.back.best) expect(ch, `last spread: the left arrow's brightest pixel is white in every channel (${last.back.best}) at ${at}`).toBeGreaterThanOrEqual(230);
-    expect(last.next.share, `last spread: the right arrow is at most a quarter of the way from the navy to white at ${at}`).toBeLessThanOrEqual(0.25);
+    for (const [what, last] of [["the pointer still on the arrow just tapped", tapped]] as const) {
+      for (const ch of last.back.best) expect(ch, `last spread, ${what}: the left arrow's brightest pixel is white in every channel (${last.back.best}) at ${at}`).toBeGreaterThanOrEqual(230);
+      expect(last.next.share, `last spread, ${what}: the right arrow is at most a quarter of the way from the navy to white at ${at}`).toBeLessThanOrEqual(0.25);
+    }
+    // and with the pointer moved away
+    await page.mouse.move(1, 1);
+    await settled();
+    const away = await pixels(page);
+    for (const ch of away.back.best) expect(ch, `last spread, pointer away: the left arrow's brightest pixel is white in every channel (${away.back.best}) at ${at}`).toBeGreaterThanOrEqual(230);
+    expect(away.next.share, `last spread, pointer away: the right arrow is at most a quarter of the way from the navy to white at ${at}`).toBeLessThanOrEqual(0.25);
   });
 }
 
