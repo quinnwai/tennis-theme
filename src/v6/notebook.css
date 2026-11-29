@@ -60,7 +60,10 @@
   color: var(--white);
 }
 
+/* It keeps its faint tone when hovered or focused too: on a phone the arrow just tapped keeps :hover (Safari's sticky hover), and
+   .chip:hover would turn it white at 0.35 and make it the brighter of the two. */
 .v6-notebook .v6-nb-turn:disabled {
+  color: color-mix(in srgb, var(--white) calc(var(--icon-tone) * 100%), var(--navy));
   opacity: 0.35;
   cursor: default;
 }
