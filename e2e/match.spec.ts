@@ -168,6 +168,7 @@ test.describe("winning the match", () => {
     }
     expect((await game(page)).won, "won by three throws").toBe(true);
     await expect(page.getByText(/game,?\s*set,?\s*match/i).first()).toBeVisible();
+    await expectTrophyOnYouRow(page);
     await untilShown(page, stats(page), "the stats come down");
     await expect(playAgain(page)).toBeVisible();
   });
@@ -324,4 +325,69 @@ test.describe("the stats line on a phone held sideways, 750 x 280", () => {
     expect((await game(page)).won, "and did not press Play again").toBe(true);
     await expect(stats(page)).toBeVisible();
   });
+});
+
+// ---- QWW-127: a small trophy in the YOU row's points cell on a win ----
+
+const pointsCell = (page: Page, who: "you" | "them") => page.locator(`.v6-score tr.${who} td.game`);
+const trophyIcon = (page: Page, who: "you" | "them") => pointsCell(page, who).locator("[data-win-trophy]");
+
+/** The icon is in the YOU cell, visible, aria-hidden, inside the cell's box; the Nadal cell has none. */
+async function expectTrophyOnYouRow(page: Page) {
+  await expect(trophyIcon(page, "you"), "the trophy shows on the YOU row").toBeVisible();
+  await expect(trophyIcon(page, "you")).toHaveAttribute("aria-hidden", "true");
+  await expect(trophyIcon(page, "them"), "none on Nadal's row").toHaveCount(0);
+  const cell = (await pointsCell(page, "you").boundingBox())!;
+  const icon = (await trophyIcon(page, "you").boundingBox())!;
+  expect(icon.x, "inside the cell").toBeGreaterThanOrEqual(cell.x);
+  expect(icon.y).toBeGreaterThanOrEqual(cell.y);
+  expect(icon.x + icon.width).toBeLessThanOrEqual(cell.x + cell.width);
+  expect(icon.y + icon.height).toBeLessThanOrEqual(cell.y + cell.height);
+}
+
+const table = (page: Page) => page.locator(".v6-score table").boundingBox();
+
+test.describe("the trophy on the won board (QWW-127)", () => {
+  test("none before the win; there on a win, gone on Play again, back on the next win, gone on Restart", async ({ page }) => {
+    await findGame(page);
+    await expect(trophyIcon(page, "you")).toHaveCount(0);
+    await expect(trophyIcon(page, "them")).toHaveCount(0);
+    await winByHook(page);
+    await expectTrophyOnYouRow(page);
+    await untilShown(page, stats(page), "the stats come down");
+    await playAgain(page).click();
+    await expect(trophyIcon(page, "you"), "gone on Play again").toHaveCount(0);
+    await winByHook(page);
+    await expectTrophyOnYouRow(page);
+    await untilShown(page, stats(page), "the stats come down");
+    await page.getByRole("button", { name: "Clear the balls" }).click();
+    await run(page, 1);
+    await expect(trophyIcon(page, "you"), "gone on Restart").toHaveCount(0);
+  });
+
+  test("the board's accessible text stays as it is", async ({ page }) => {
+    await findGame(page);
+    await winByHook(page);
+    await expectTrophyOnYouRow(page);
+    expect(await pointsCell(page, "you").innerText()).toBe("");
+  });
+
+  for (const size of [
+    { width: 852, height: 282 },
+    { width: 1280, height: 800 },
+  ]) {
+    test.describe(`at ${size.width} x ${size.height}`, () => {
+      test.use({ viewport: size });
+      test("the table is the same size before and after the win, and the icon sits inside its cell", async ({ page }, info) => {
+        test.skip(info.project.name !== "chromium", "sizes are set by this test");
+        await findGame(page);
+        const before = (await table(page))!;
+        await winByHook(page);
+        await expectTrophyOnYouRow(page);
+        const after = (await table(page))!;
+        expect([after.width, after.height], "the board's table does not change size").toEqual([before.width, before.height]);
+        if (size.width === 852) await page.locator(".v6-score-board").screenshot({ path: info.outputPath("won-board-852x282.png") });
+      });
+    });
+  }
 });
