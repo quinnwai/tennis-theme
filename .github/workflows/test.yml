@@ -21,7 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       # PLAYWRIGHT_BROWSERS_PATH=0 matches the npm scripts: the browser lives inside node_modules.
-      - run: PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install --with-deps chromium
+      - run: PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install --with-deps chromium webkit
       - run: npm test
       - run: npm run build
       - run: npm run e2e
