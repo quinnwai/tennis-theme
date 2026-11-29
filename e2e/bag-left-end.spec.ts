@@ -229,10 +229,10 @@ test.describe("the bag's left end", () => {
 
   // QWW-133 (the third pass on this): a ball anywhere along the bag's left side, not only one on the seat, goes behind the bag.
   // The positions are read from the page's own art, so the test also runs on the live site.
-  test("no part of a ball along the bag's whole left side that lies inside the bag's drawn outline shows (QWW-133)", async ({ page }) => {
-    test.setTimeout(240_000);
-    for (const open of [false, true]) {
-      for (const size of [...WINDOWS, { width: 1728, height: 900 }]) {
+  for (const open of [false, true]) {
+    for (const size of [...WINDOWS, { width: 1728, height: 900 }]) {
+      test(`no part of a ball along the bag's whole left side that lies inside the bag's drawn outline shows, ${size.width}x${size.height}, the bag ${open ? "open" : "shut"} (QWW-133)`, async ({ page }) => {
+        test.setTimeout(120_000);
         const at = `${size.width}x${size.height}, the bag ${open ? "open" : "shut"}`;
         const { L, r } = await bagPage(page, size, open);
         const art = await sandbox<{ face: Pt[]; anchor: Pt; depth: Pt }>(page, "bagArt()");
@@ -252,8 +252,8 @@ test.describe("the bag's left end", () => {
         }
         const total = edges.reduce((s, e) => s + e.len, 0);
         const centres: Pt[] = [];
-        for (let i = 0; i < 16; i++) {
-          let at = ((i + 0.5) / 16) * total;
+        for (let i = 0; i < 80; i++) {
+          let at = ((i + 0.5) / 80) * total;
           for (const e of edges) {
             if (at > e.len) {
               at -= e.len;
@@ -265,7 +265,8 @@ test.describe("the bag's left end", () => {
             break;
           }
         }
-        const usable = centres.filter((c) => c[1] <= L.benchSurfaceY - r + 0.5);
+        const above = centres.filter((c) => c[1] <= L.benchSurfaceY - r + 0.5);
+        const usable = above.filter((_, i) => i % Math.ceil(above.length / 14) === 0);
         expect(usable.length, `at least 12 positions along the bag's left side at ${at}`).toBeGreaterThanOrEqual(12);
         const seat = await ballAgainstEnd(page, L, r, Math.min(...silhouette.map((p) => p[0])));
         await sandbox(page, `remove(${seat.id})`);
@@ -276,9 +277,9 @@ test.describe("the bag's left end", () => {
           expect(leaks, `no point of the ball at (${c[0].toFixed(0)}, ${c[1].toFixed(0)}) inside the bag's drawn outline shows at ${at}`).toBe(0);
           await sandbox(page, `remove(${id})`);
         }
-      }
+      });
     }
-  });
+  }
 
   test("a ball just left of the end, or on top of the bag, is wholly in view", async ({ page }) => {
     test.setTimeout(180_000);
