@@ -347,6 +347,42 @@ async function expectTrophyOnYouRow(page: Page) {
 
 const table = (page: Page) => page.locator(".v6-score table").boundingBox();
 
+// ---- QWW-132: the icon is the trophy's gold, not white ----
+const TROPHY_GOLD = [0xe3, 0xad, 0x3e]; // the art's main body colour
+
+/** The brightest pixel in the YOU points cell that is not the cell's background (read from the cell's corner). */
+async function brightestInCell(page: Page): Promise<number[]> {
+  const png = (await pointsCell(page, "you").screenshot()).toString("base64");
+  return page.evaluate(async (b64) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const c = new OffscreenCanvas(img.width, img.height);
+    const g = c.getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data;
+    const bg = [d[0], d[1], d[2]];
+    let best = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) {
+      const px = [d[i], d[i + 1], d[i + 2]];
+      if (Math.max(...px.map((v, k) => Math.abs(v - bg[k]))) < 30) continue; // background
+      if (px[0] + px[1] + px[2] > best[0] + best[1] + best[2]) best = px;
+    }
+    return best;
+  }, png);
+}
+
+test.describe("the trophy icon's colour (QWW-132)", () => {
+  test.use({ viewport: { width: 852, height: 282 } });
+  test("its brightest pixels are the trophy's gold, not white", async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium", "sizes are set by this test");
+    await findGame(page);
+    await winByHook(page);
+    await expectTrophyOnYouRow(page);
+    await page.waitForTimeout(900); // past the cell's flash
+    const px = await brightestInCell(page);
+    TROPHY_GOLD.forEach((want, k) => expect(Math.abs(px[k] - want), `channel ${k} of ${px} against gold`).toBeLessThanOrEqual(24));
+  });
+});
+
 test.describe("the trophy on the won board (QWW-127)", () => {
   test("none before the win; there on a win, gone on Play again, back on the next win, gone on Restart", async ({ page }) => {
     await findGame(page);
