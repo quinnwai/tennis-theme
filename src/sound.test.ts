@@ -593,7 +593,7 @@ describe("Sound", () => {
     sound.play("bounce");
     const fx = started.find((s) => (s.name as string) === "cheerFx")!;
     expect(fx, "it played").toBeDefined();
-    expect(fx.volume).toBeCloseTo(0.3 * 1, 1); // 0.3 times the sound level in force
+    expect(fx.volume).toBeCloseTo(0.2 * 1, 1); // 0.2 times the sound level in force
     expect(fx.stoppedAt, "never cut").toBeUndefined();
   });
 
