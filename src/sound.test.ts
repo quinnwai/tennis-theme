@@ -434,6 +434,23 @@ describe("Sound", () => {
     expect(levelGain("on")).toBe(0.15);
   });
 
+  // QWW-126. Loudest 400 ms of each file (EBU R128 momentary, ffmpeg `ebur128`; short files padded with 1 s of silence), measured on e815be7.
+  const LOUDEST_LUFS = { hit: -19.6, rising: -26.6, applause: -9.0 }; // applause: its first 3.2 s
+  const RISING_BEFORE = 0.25; // soundRising before QWW-126
+  const played = (lufs: number, volume: number) => lufs + 20 * Math.log10(volume);
+
+  it("plays the applause as loud as the hit, within 1 dB, by its loudest 400 ms (QWW-126)", () => {
+    const hit = played(LOUDEST_LUFS.hit, defaults.soundHit);
+    const applause = played(LOUDEST_LUFS.applause, defaults.soundApplause);
+    expect(Math.abs(applause - hit)).toBeLessThanOrEqual(1);
+  });
+
+  it("plays the rising pop 2.5 to 3.5 dB under where it was (QWW-126)", () => {
+    const drop = played(LOUDEST_LUFS.rising, RISING_BEFORE) - played(LOUDEST_LUFS.rising, defaults.soundRising);
+    expect(drop).toBeGreaterThanOrEqual(2.5);
+    expect(drop).toBeLessThanOrEqual(3.5);
+  });
+
   it("plays the bag's zip at 0.07 and the notebook's paper at 0.25, each about as loud to the ear as a full-speed bounce (QWW-109)", () => {
     expect(defaults).toMatchObject({ soundZipper: 0.07, soundPaper: 0.25 });
   });
