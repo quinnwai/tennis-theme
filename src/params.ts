@@ -66,11 +66,11 @@ export const params = {
   soundHit: 0.25,
   soundBounce: 0.125, // a bounce at full speed (see soundBounceFullSpeed); slower impacts are quieter. Bounces are far more frequent than the rest
   soundRising: 0.18, // a fresh ball rising out of an "i"; 3 dB under its old 0.25 (QWW-126)
-  soundApplause: 0.075, // a point's applause (QWW-102); its loudest 400 ms as loud as the hit's (QWW-126)
+  soundApplause: 0.1, // a point's applause (QWW-102); Quinn-Wai's pick (QWW-131), about 2.5 dB over the hit
   soundZipper: 0.07, // the bag's zip, as the pull moves (QWW-109); matches a full-speed bounce to the ear
   soundPaper: 0.25, // the notebook opening (QWW-109); the file is 6.2 dB under the bounce's, so twice soundBounce matches it
   cheerVolume: 0.95, // the win's cheer (QWW-104), Quinn-Wai's own
-  cheerFxVolume: 0.3, // the cheer's second layer, 0.5 s after it (QWW-117), Quinn-Wai's own
+  cheerFxVolume: 0.2, // the cheer's second layer, 0.5 s after it (QWW-117); softened from 0.3 (QWW-131), about 3.5 dB
   soundOut: 0.5, // a ball leaving past the side lines
   soundBounceMinSpeed: 0.5, // m/s; a gentler impact than this makes no sound, which keeps a settling or resting ball quiet
   soundBounceFullSpeed: 5, // m/s; an impact this fast plays the bounce at full volume; 5 is the fastest a throw goes

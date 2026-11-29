@@ -14,7 +14,7 @@
 // Nothing here may be weakened to pass; a check that is wrong is argued on QWW-104.
 //
 // QWW-117: the win's cheer has a second layer. game().heard gains "cheer-fx" when it starts, the log gains a "cheer-fx" entry (court time),
-// and params.cheerFxVolume (0.3) is how loud it plays.
+// and params.cheerFxVolume (0.2 since QWW-131) is how loud it plays.
 //
 // QWW-110 (step 11 of the review fixes): the trophy comes down with the confetti, as one sequence. It starts when the confetti's leading
 // pieces (the first 1% of them) reach 85% of the window's height, no longer once half of it has passed the middle. The log's "confetti-half" is
@@ -130,8 +130,8 @@ test.describe("the first win", () => {
     expect(t.y - t.height, "its top inside the window").toBeGreaterThanOrEqual(0);
   });
 
-  // QWW-117: the cheer is two layers, as in the prototype: successful-event.wav at once, and success-fx.wav 0.5 s later at 0.3 (the cheer is 0.95).
-  test("the win plays the cheer once, straight away, and its second layer once, 0.5 s later at about a third of the volume (QWW-117)", async ({ page }) => {
+  // QWW-117: the cheer is two layers, as in the prototype: successful-event.wav at once, and success-fx.wav 0.5 s later at 0.3, softened to 0.2 in QWW-131 (the cheer is 0.95).
+  test("the win plays the cheer once, straight away, and its second layer once, 0.5 s later at at about a fifth of the volume (QWW-117, QWW-131)", async ({ page }) => {
     const requested: string[] = [];
     page.on("request", (r) => requested.push(r.url()));
     await findGame(page);
@@ -141,7 +141,7 @@ test.describe("the first win", () => {
     expect(g.heard.filter((h) => h === "cheer-fx"), "its second layer, once").toHaveLength(1);
     expect(g.heard.indexOf("cheer"), "the cheer first").toBeLessThan(g.heard.indexOf("cheer-fx"));
     expect(await sandbox<number>(page, "params.cheerVolume")).toBeCloseTo(0.95, 5);
-    expect(await sandbox<number>(page, "params.cheerFxVolume"), "about a third of the cheer's volume").toBeCloseTo(0.3, 5);
+    expect(await sandbox<number>(page, "params.cheerFxVolume"), "about a fifth of the cheer's volume").toBeCloseTo(0.2, 5);
     const won = when(log, "won")!;
     const fx = when(log, "cheer-fx");
     expect(fx, "the second layer started").toBeDefined();
