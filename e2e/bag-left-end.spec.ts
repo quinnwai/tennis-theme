@@ -215,12 +215,9 @@ test.describe("the bag's left end", () => {
         const { L, r, faceLeft } = await bagPage(page, size, open);
         const b = await ballAgainstEnd(page, L, r, faceLeft);
         // the bag as drawn: its front panel and the depth it is carried back by, as one convex outline, page px
-        const silhouette = await page.evaluate(async (L: Layout) => {
-          const art = await import(/* @vite-ignore */ "/src/v6/art.ts");
-          const F = art.sampleF() as Pt[];
-          const all = [...F, ...F.map((p) => [p[0] + art.BAG_D[0], p[1] + art.BAG_D[1]] as Pt)];
-          return (art.hull(all) as Pt[]).map((p) => [L.bagAt[0] + (p[0] - art.BAG_ANCHOR[0]) * L.k, L.bagAt[1] + p[1] * L.k] as Pt);
-        }, L);
+        const art = await sandbox<{ face: Pt[]; anchor: Pt; depth: Pt }>(page, "bagArt()");
+        const toPage = (p: Pt, back: number): Pt => [L.bagAt[0] + (p[0] + art.depth[0] * back - art.anchor[0]) * L.k, L.bagAt[1] + (p[1] + art.depth[1] * back) * L.k];
+        const silhouette = hullOf([...art.face.map((p) => toPage(p, 0)), ...art.face.map((p) => toPage(p, 1))]);
         const { leaks } = await inViewDetail(page, b, silhouette);
         expect(leaks, `no point of the ball's disc inside the bag's drawn outline shows its colour at ${at}`).toBe(0);
       }
