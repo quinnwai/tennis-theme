@@ -348,3 +348,125 @@ test.describe("v7 can controls by touch", () => {
     await until(page, () => can(page, c0.id), (c) => c.ballsLeft === 0 && c.state === "placed", "the tapped can pours and goes back", 6);
   });
 });
+
+// QWW-134 (QWW-99 live fixes 4/4): a can thrown at a side wall meets it as a ball does. The walls are as tall as the window and open at the
+// top: a thrown can bounces off one below its top, and goes out (back in the bag) only over the top. The cans are thrown in the air, by hand.
+test.describe("a thrown can and the side walls", () => {
+  const SIZES = [
+    { width: 1280, height: 800 },
+    { width: 750, height: 280 },
+  ];
+  const SIDES = [
+    ["left", -1],
+    ["right", 1],
+  ] as const;
+  /** Resize the window and wait (the page's own clock, 150 ms) until the court is built again for it. */
+  async function resize(page: Page, size: { width: number; height: number }) {
+    await page.setViewportSize(size);
+    await page.waitForFunction(`window.__sandbox.scene().width === ${size.width} && window.__sandbox.balls().length === 2`);
+  }
+  type Seen = { xs: number[]; vxs: number[]; gone: boolean; last: Can | undefined };
+
+  /**
+   * A can 300 px from a side: standing on the floor (`handY` "floor"), or caught in the air and carried up to `handY` (px, the pointer's
+   * height). Flung toward that side in 4 frames (`rise` px up on the way) and let go while it is moving. `grab`: where on the can the
+   * pointer takes it.
+   */
+  async function throwCan(page: Page, toward: -1 | 1, handY: number | "floor", rise: number, grab: "middle" | "bottom"): Promise<Seen & { id: number }> {
+    const { width } = await scene(page);
+    const x = toward < 0 ? 220 : width - 220;
+    let id: number;
+    let c0: Can;
+    if (handY === "floor") {
+      id = await addCan(page, x, (await floorY(page)) - 120);
+      c0 = await until(page, () => can(page, id), (c) => c.state === "placed", "the new can comes to stand on the floor", 4);
+    } else {
+      // put in the air where the hand will have it, and caught on its first frame of falling: the bag and the bench stand in the way near the floor
+      id = await addCan(page, x, Math.max(handY, 36));
+      await run(page, 1 / 60);
+      c0 = await can(page, id);
+    }
+    const at = { x: c0.x, y: grab === "middle" ? c0.y : c0.y + c0.height / 2 - 6 };
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    const up = { x: at.x, y: handY === "floor" ? at.y : handY };
+    if (handY !== "floor") {
+      await drag(page, at, up, 12);
+      await run(page, 0.3);
+    }
+    await drag(page, up, { x: up.x + toward * 160, y: up.y - rise }, 4);
+    await page.mouse.up();
+    return { id, ...(await watch(page, async () => (await sandbox<(Can & { vx: number })[]>(page, "cans()")).find((c) => c.id === id))) };
+  }
+
+  /** Run the court a frame at a time, up to 6 s or until the thing is gone or has come to stand still, and note where it went. */
+  async function watch(page: Page, read: () => Promise<(Pt & { vx: number; state?: string }) | undefined>): Promise<Seen> {
+    const seen: Seen = { xs: [], vxs: [], gone: false, last: undefined };
+    for (let t = 0; t < 6; t += 1 / 60) {
+      await run(page, 1 / 60);
+      const now = await read();
+      if (!now) {
+        seen.gone = true;
+        break;
+      }
+      seen.last = now as Can;
+      seen.xs.push(now.x);
+      seen.vxs.push(now.vx);
+      if (now.state === "placed") break;
+    }
+    return seen;
+  }
+
+  /**
+   * How much of the speed it came in at (px/s, toward the wall) a thing leaves the wall with, 0 if it never turned: the largest speed away from
+   * the wall after the largest speed toward it, over that.
+   */
+  const rebound = (vxs: number[], toward: -1 | 1) => {
+    const toWall = vxs.map((v) => v * toward);
+    const into = Math.max(...toWall);
+    const away = Math.max(0, ...toWall.slice(toWall.indexOf(into)).map((v) => -v));
+    return into > 50 ? away / into : 0;
+  };
+  /** A can that has struck a wall gives back at least this share of its speed (the court asks half, and a corner strike turns some of it into spin). */
+  const CAN_REBOUND = 0.15;
+
+  for (const size of SIZES) {
+    for (const [name, toward] of SIDES) {
+      test(`at ${size.width} x ${size.height}, a can thrown hard below the top of the ${name} wall bounces off it and stays on the court`, async ({ page }, info) => {
+        test.skip(info.project.name !== "chromium", "driven by the mouse at two window sizes on a desktop");
+        await resize(page, size);
+        // along the floor, as far as the bag and the bench let it (at 750 x 280 they stand across the right-hand floor: it is thrown in the air there)
+        const t = await throwCan(page, toward, size.width === 750 && toward > 0 ? size.height * 0.1 : "floor", 0, "middle");
+        expect(t.gone, "the can did not leave the court").toBe(false);
+        expect(rebound(t.vxs, toward), `it comes back off the wall at 15% of its speed or more (seen: ${t.xs.map(Math.round)} / ${t.vxs.map(Math.round)})`).toBeGreaterThanOrEqual(CAN_REBOUND);
+        expect(t.last!.state, "it came to stand").toBe("placed");
+        expect(t.last!.x, "inside the window").toBeGreaterThan(0);
+        expect(t.last!.x, "inside the window").toBeLessThan(size.width);
+      });
+    }
+
+    test(`at ${size.width} x ${size.height}, a ball thrown the same way as the can bounces off the wall and stays in too (control)`, async ({ page }, info) => {
+      test.skip(info.project.name !== "chromium", "desktop only");
+      await resize(page, size);
+      const id = await sandbox<number>(page, `launch(300, ${size.height * 0.2}, -3000, 0)`);
+      const t = await watch(page, async () => {
+        const b = (await balls(page)).find((x) => x.id === id);
+        return b && { x: b.x, y: b.y, vx: b.vx };
+      });
+      expect(t.gone, "the ball stayed on the court").toBe(false);
+      expect(rebound(t.vxs, -1), "and comes back off the wall").toBeGreaterThan(0.5);
+      expect(Math.min(...t.xs), "inside the window").toBeGreaterThan(0);
+    });
+
+    for (const [name, toward] of SIDES) {
+      test(`at ${size.width} x ${size.height}, a can thrown up and over the top of the ${name} wall goes out and is back in the bag`, async ({ page }, info) => {
+        test.skip(info.project.name !== "chromium", "driven by the mouse at two window sizes on a desktop");
+        await resize(page, size);
+        // taken by its foot and held at the very top, the can's whole body is above the window; thrown on up and across, it clears the wall
+        const t = await throwCan(page, toward, 4, 80, "bottom");
+        expect(t.gone, `the can went out over the top of the wall (seen: ${t.xs.map(Math.round)})`).toBe(true);
+        expect(await cans(page), "and is back in the bag, not out on the court").toEqual([]);
+      });
+    }
+  }
+});
