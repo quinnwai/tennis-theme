@@ -13,7 +13,7 @@ import { nextSound, readSound, writeSound } from "./sound-setting";
 import { leavesTrail } from "./trail";
 import { DESCENT_MS, TROPHY, TROPHY_ART, TROPHY_BOX, TROPHY_HULL, TROPHY_LIP, TROPHY_URL, glintAt, keepTrophyIn, trophyAnchor, trophyFit } from "./trophy";
 import { mountTuner } from "./tune";
-import { CAN_IMAGE, SHADOW, SHADOW_OPACITY, SKEW, canImage } from "./v6/art";
+import { BAG_ANCHOR, CAN_IMAGE, SHADOW, SHADOW_OPACITY, SKEW, canImage, sampleF } from "./v6/art";
 import { mountNotebook, type Notebook } from "./v6/notebook";
 import { Match } from "./v6/match";
 import { Scene } from "./v6/scene";
@@ -1066,6 +1066,8 @@ function main(): void {
       bag: () => ({ zip: scene.zip, open: scene.open, notebookOut: scene.notebookOut, pull: scene.pullPoint() }),
       /** The scene's layout: where the bench, the bag and the rest stand, page px. */
       scene: () => scene.layout,
+      /** The drawn bag's front panel outline and anchor in the art's own units (for browser checks; the built site serves no source files). */
+      bagArt: () => ({ face: sampleF(), anchor: BAG_ANCHOR }),
       /** Where the pull would be at a given progress along the zip (0 to 1), page px. */
       zipPoint: (zip: number) => scene.zipPoint(zip),
       /** The notebook: whether it lies open over the toy, and the size of its type (px) and whether all its words are on the pages. */

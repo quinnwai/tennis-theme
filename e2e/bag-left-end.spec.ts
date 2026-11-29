@@ -69,10 +69,8 @@ async function bagPage(page: Page, size: { width: number; height: number }, open
   const L = await sandbox<Layout>(page, "scene()");
   const r = (await balls(page))[0].r;
   // the drawn front panel's left end (its bulge), page px, from the page's own art
-  const face = await page.evaluate(async (L: Layout) => {
-    const art = await import(/* @vite-ignore */ "/src/v6/art.ts");
-    return (art.sampleF() as Pt[]).map((p) => [L.bagAt[0] + (p[0] - art.BAG_ANCHOR[0]) * L.k, L.bagAt[1] + p[1] * L.k] as Pt);
-  }, L);
+  const art = await sandbox<{ face: Pt[]; anchor: Pt }>(page, "bagArt()");
+  const face = art.face.map((p) => [L.bagAt[0] + (p[0] - art.anchor[0]) * L.k, L.bagAt[1] + p[1] * L.k] as Pt);
   return { L, r, faceLeft: Math.min(...face.map((p) => p[0])), faceRight: Math.max(...face.map((p) => p[0])), faceTop: Math.min(...face.map((p) => p[1])) };
 }
 
