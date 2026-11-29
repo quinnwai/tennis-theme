@@ -115,6 +115,13 @@
   margin: 0 auto;
 }
 
+.v6-score td.game svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0 auto;
+}
+
 .v6-score td.game.flash {
   animation: v6-score-flash 750ms ease-out;
 }
@@ -298,6 +305,10 @@
   }
   .v6-score td.game img {
     height: 15px;
+  }
+  .v6-score td.game svg {
+    width: 14px;
+    height: 14px;
   }
   .v6-score .bar {
     height: 18px;

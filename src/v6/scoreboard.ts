@@ -23,6 +23,12 @@ export function courtTime(ms: number): string {
   return `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s`;
 }
 
+/** A cup, two handles and a base in one tone (the name's white, via currentColor); decoration only. */
+const TROPHY =
+  `<svg data-win-trophy aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" ` +
+  `d="M7 3h10v6a5 5 0 0 1-3.5 4.77V17H16v2.5H8V17h2.5v-3.23A5 5 0 0 1 7 9zM5 5h2v2H6v2a2 2 0 0 0 1 1.7v1.9A4 4 0 0 1 4 9V6a1 1 0 0 1 1-1zm14 0a1 1 0 0 1 1 1v3a4 4 0 0 1-3 3.6v-1.9A2 2 0 0 0 18 9V7h-1V5z"/>` +
+  `<rect x="6" y="20" width="12" height="2" fill="currentColor"/></svg>`;
+
 export function mountScoreboard() {
   const el = document.createElement("section");
   el.className = "v6-score";
@@ -51,7 +57,7 @@ export function mountScoreboard() {
         const live = i === mine.length - 1 && !won;
         r += `<td class="set${live ? " live" : ""}${live || games > theirs[i] ? " took" : ""}">${games}</td>`;
       });
-      if (won) r += `<td class="game"></td>`;
+      if (won) r += `<td class="game">${who === "you" ? TROPHY : ""}</td>`;
       else r += `<td class="game${flash && who === "you" ? " flash" : ""}">${match.call(who === "you" ? match.you : match.them)}</td>`;
       return r + "</tr>";
     };
@@ -67,6 +73,7 @@ export function mountScoreboard() {
     },
     hide(): void {
       el.hidden = true;
+      board.replaceChildren(); // nothing of the won board (the trophy) is left behind
       stats.hidden = true;
     },
     /** Show the score as it is now; `flash` lights up your points, just won. */
