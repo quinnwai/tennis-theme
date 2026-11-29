@@ -231,7 +231,10 @@ test.describe("the bag's left end", () => {
   // The positions are read from the page's own art, so the test also runs on the live site.
   for (const open of [false, true]) {
     for (const size of [...WINDOWS, { width: 1728, height: 900 }]) {
-      test(`no part of a ball along the bag's whole left side that lies inside the bag's drawn outline shows, ${size.width}x${size.height}, the bag ${open ? "open" : "shut"} (QWW-133)`, async ({ page }) => {
+      test(`no part of a ball along the bag's whole left side that lies inside the bag's drawn outline shows, ${size.width}x${size.height}, the bag ${open ? "open" : "shut"} (QWW-133)`, async ({ page }, testInfo) => {
+        // The phone projects run only the pixel-heavy checks above: at 3x pixel density this sweep (14 balls, 2 screenshots each) outlasts any
+        // sane timeout, and the sizes it adds to the phones' own are the same drawing.
+        test.skip(testInfo.project.name !== "chromium", "the sweep runs in the desktop project");
         test.setTimeout(120_000);
         const at = `${size.width}x${size.height}, the bag ${open ? "open" : "shut"}`;
         const { L, r } = await bagPage(page, size, open);
