@@ -122,6 +122,10 @@
   margin: 0 auto;
 }
 
+.v6-score td.game svg[data-win-trophy] {
+  color: var(--trophy-gold);
+}
+
 .v6-score td.game.flash {
   animation: v6-score-flash 750ms ease-out;
 }

@@ -13,6 +13,7 @@
   --ball-shade: #b4c738;
   --white: #ffffff;
   --quiet: #9fb0c0;
+  --trophy-gold: #e3ad3e; /* the trophy art's main body colour (design/v7/assets/trophy7-base.svg); the small trophy on the won board */
 
   font-family: "Ubuntu", system-ui, sans-serif;
 }
