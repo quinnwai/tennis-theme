@@ -217,15 +217,24 @@ function leftAt(loop: P[], y: number): number {
 }
 
 /**
- * What the bag cover shows, page px: the bag's drawn silhouette left of its physics outline, from the seat up to a ball's height
- * above it. A ball against the left end rests on the seat, so it lies in that band; one up on the bag rests higher and is not covered.
+ * What the bag cover shows, page px: the bag's drawn silhouette left of its physics outline, along its whole left side, from the seat
+ * up to where the outline's side stops facing left (QWW-133; a ball resting on the lower-left curve sits above the seat). A ball up on the bag rests above
+ * that, so it lies outside this and is drawn whole.
  */
-function leftOfOutline(L: SceneLayout, ballPx: number): P[] {
+function leftOfOutline(L: SceneLayout): P[] {
   const outline = bagOutline().map((p) => bagToPage(L, p));
   const drawn = bagSilhouette().map((p) => bagToPage(L, p));
   const outlineBottom = Math.max(...outline.map((p) => p[1]));
   const bottom = Math.max(...drawn.map((p) => p[1]));
-  const top = L.benchSurfaceY - ballPx - 2;
+  // the left side: up to the highest point of the outline whose outward normal leans left by 30 degrees or more
+  const area = outline.reduce((sum, [x, y], i) => sum + x * outline[(i + 1) % outline.length][1] - outline[(i + 1) % outline.length][0] * y, 0);
+  const top = Math.min(
+    ...outline.flatMap((a, i) => {
+      const b = outline[(i + 1) % outline.length];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return len > 0 && ((area > 0 ? 1 : -1) * (b[1] - a[1])) / len <= -0.5 ? [a[1], b[1]] : [];
+    }),
+  );
   const ys = Array.from({ length: 41 }, (_, i) => top + ((bottom - top) * i) / 40);
   return [...ys.map((y) => [leftAt(drawn, y), y] as P), ...ys.reverse().map((y) => [leftAt(outline, Math.min(y, outlineBottom)), y] as P)];
 }
@@ -456,7 +465,7 @@ export class Scene {
     // The balls land on the bag's outline half way back, so one resting against its left end overlaps the drawn front panel's
     // bulging end: the cover repeats the bag over the canvas, clipped to the bag's drawn silhouette left of that outline.
     put(this.bagCoverSvg, BAG_VB, BAG_ANCHOR, L.bagAt, k);
-    this.bagCover.style.clipPath = `polygon(${leftOfOutline(L, name.ballPx).map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(", ")})`;
+    this.bagCover.style.clipPath = `polygon(${leftOfOutline(L).map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(", ")})`;
     put(this.racquetSvg, racquet().vb, [0, 0], L.racquetAt, k, RACQUET_TILT);
     this.drawShadows();
     // what stands in the open bag stops where this window lets it
