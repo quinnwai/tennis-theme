@@ -40,6 +40,22 @@ const WINDOWS = [
   { width: 852, height: 282 },
 ];
 
+/** The convex hull of some points (monotone chain). */
+function hullOf(points: Pt[]): Pt[] {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (pts: Pt[]) => {
+    const h: Pt[] = [];
+    for (const q of pts) {
+      while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop();
+      h.push(q);
+    }
+    h.pop();
+    return h;
+  };
+  return [...half(p), ...half(p.reverse())];
+}
+
 const errors = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
   const seen: string[] = [];
@@ -207,6 +223,59 @@ test.describe("the bag's left end", () => {
         }, L);
         const { leaks } = await inViewDetail(page, b, silhouette);
         expect(leaks, `no point of the ball's disc inside the bag's drawn outline shows its colour at ${at}`).toBe(0);
+      }
+    }
+  });
+
+  // QWW-133 (the third pass on this): a ball anywhere along the bag's left side, not only one on the seat, goes behind the bag.
+  // The positions are read from the page's own art, so the test also runs on the live site.
+  test("no part of a ball along the bag's whole left side that lies inside the bag's drawn outline shows (QWW-133)", async ({ page }) => {
+    test.setTimeout(240_000);
+    for (const open of [false, true]) {
+      for (const size of [...WINDOWS, { width: 1728, height: 900 }]) {
+        const at = `${size.width}x${size.height}, the bag ${open ? "open" : "shut"}`;
+        const { L, r } = await bagPage(page, size, open);
+        const art = await sandbox<{ face: Pt[]; anchor: Pt; depth: Pt }>(page, "bagArt()");
+        const toPage = (p: Pt, back: number): Pt => [L.bagAt[0] + (p[0] + art.depth[0] * back - art.anchor[0]) * L.k, L.bagAt[1] + (p[1] + art.depth[1] * back) * L.k];
+        const silhouette = hullOf([...art.face.map((p) => toPage(p, 0)), ...art.face.map((p) => toPage(p, 1))]);
+        const outline = hullOf(art.face.map((p) => toPage(p, 0.5)));
+        const area = outline.reduce((s, [x, y], i) => s + x * outline[(i + 1) % outline.length][1] - outline[(i + 1) % outline.length][0] * y, 0);
+        // points on the outline's left side (its outward normal leaning left by 30 degrees or more), evenly by arc length, and a ball's centre
+        // for each, touching the outline from outside, kept above the seat
+        const edges: { a: Pt; len: number; n: Pt }[] = [];
+        for (let i = 0; i < outline.length; i++) {
+          const a = outline[i];
+          const b = outline[(i + 1) % outline.length];
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const n: Pt = area > 0 ? [(b[1] - a[1]) / len, -(b[0] - a[0]) / len] : [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
+          if (len > 0 && n[0] <= -0.5) edges.push({ a, len, n });
+        }
+        const total = edges.reduce((s, e) => s + e.len, 0);
+        const centres: Pt[] = [];
+        for (let i = 0; i < 16; i++) {
+          let at = ((i + 0.5) / 16) * total;
+          for (const e of edges) {
+            if (at > e.len) {
+              at -= e.len;
+              continue;
+            }
+            const b = outline[(outline.indexOf(e.a) + 1) % outline.length];
+            const t = at / e.len;
+            centres.push([e.a[0] + (b[0] - e.a[0]) * t + e.n[0] * r, e.a[1] + (b[1] - e.a[1]) * t + e.n[1] * r]);
+            break;
+          }
+        }
+        const usable = centres.filter((c) => c[1] <= L.benchSurfaceY - r + 0.5);
+        expect(usable.length, `at least 12 positions along the bag's left side at ${at}`).toBeGreaterThanOrEqual(12);
+        const seat = await ballAgainstEnd(page, L, r, Math.min(...silhouette.map((p) => p[0])));
+        await sandbox(page, `remove(${seat.id})`);
+        for (const c of [[seat.x, seat.y] as Pt, ...usable]) {
+          const id = await sandbox<number>(page, `drop(${c[0]}, ${c[1]})`);
+          const b = await ball(page, id);
+          const { leaks } = await inViewDetail(page, { ...b, x: c[0], y: c[1] }, silhouette);
+          expect(leaks, `no point of the ball at (${c[0].toFixed(0)}, ${c[1].toFixed(0)}) inside the bag's drawn outline shows at ${at}`).toBe(0);
+          await sandbox(page, `remove(${id})`);
+        }
       }
     }
   });
