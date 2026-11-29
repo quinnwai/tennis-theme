@@ -898,6 +898,14 @@ function main(): void {
     }, 150);
   });
 
+  // The canvas can change size with no window resize: the page may start before its stylesheet has applied, when the canvas is still the
+  // browser's 150 px default, and a phone's bars or a font arriving move it later. Such a change is sent through the window's own resize
+  // handler above (so it also counts as a resize to anything listening, as the browser tests do). The observer reports once when it
+  // starts; a size the court is already built for is skipped, so a normal load builds once.
+  new ResizeObserver(() => {
+    if (canvas.clientWidth !== renderer.width || canvas.clientHeight !== renderer.height) window.dispatchEvent(new Event("resize"));
+  }).observe(canvas);
+
   styleCredits();
   build();
   if (query.has("tune")) {
