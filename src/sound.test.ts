@@ -430,7 +430,7 @@ describe("Sound", () => {
   });
 
   it("plays the tuned volumes at the quiet level, made 1.5 times louder on 2026-11-26 (QWW-108)", () => {
-    expect(defaults).toMatchObject({ soundHit: 0.25, soundBounce: 0.125, soundRising: 0.25, soundOut: 0.5, soundMaxVoices: 4, soundGain: 0.15 });
+    expect(defaults).toMatchObject({ soundHit: 0.25, soundBounce: 0.125, soundRising: 0.18, soundOut: 0.5, soundMaxVoices: 4, soundGain: 0.15 });
     expect(levelGain("on")).toBe(0.15);
   });
 

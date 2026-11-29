@@ -65,8 +65,8 @@ export const params = {
   // These four are before the sound button's level (soundGain) is applied.
   soundHit: 0.25,
   soundBounce: 0.125, // a bounce at full speed (see soundBounceFullSpeed); slower impacts are quieter. Bounces are far more frequent than the rest
-  soundRising: 0.25, // a fresh ball rising out of an "i"
-  soundApplause: 0.75, // a point's applause (QWW-102)
+  soundRising: 0.18, // a fresh ball rising out of an "i"; 3 dB under its old 0.25 (QWW-126)
+  soundApplause: 0.075, // a point's applause (QWW-102); its loudest 400 ms as loud as the hit's (QWW-126)
   soundZipper: 0.07, // the bag's zip, as the pull moves (QWW-109); matches a full-speed bounce to the ear
   soundPaper: 0.25, // the notebook opening (QWW-109); the file is 6.2 dB under the bounce's, so twice soundBounce matches it
   cheerVolume: 0.95, // the win's cheer (QWW-104), Quinn-Wai's own

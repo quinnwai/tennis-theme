@@ -31,7 +31,7 @@ export const FIELDS: Field[] = [
   ["poofLifetime", "poof lifetime (s)", 0.1, 1, 0.05],
   ["soundHit", "sound: hit volume", 0, 1, 0.025],
   ["soundBounce", "sound: bounce volume", 0, 1, 0.025],
-  ["soundRising", "sound: rising volume", 0, 1, 0.025],
+  ["soundRising", "sound: rising volume", 0, 1, 0.005],
   ["soundOut", "sound: ball out volume", 0, 1, 0.025],
   ["soundBounceMinSpeed", "sound: min bounce (m/s)", 0, 2, 0.05],
   ["soundBounceFullSpeed", "sound: loud bounce (m/s)", 1, 10, 0.5],
