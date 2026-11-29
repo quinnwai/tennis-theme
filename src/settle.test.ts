@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearSpot, makeSolid, overlapsSolids, predictRest, settleConstants, type SettleWorld } from "./settle";
+import { clearSpot, makeSolid, newBody, overlapsSolids, predictRest, settleConstants, settleFrame, type SettleWorld } from "./settle";
 
 /** A can, as the court has it: 79 x 249 mm. */
 const HW = 0.079 / 2;
@@ -89,5 +89,20 @@ describe("letting go inside something (v7)", () => {
     expect(overlapsSolids(spot, HW, HH, w)).toBe(false);
     expect(spot.x).toBeLessThan(1 - HW + 0.002);
     expect(Math.abs(spot.y - 0.6)).toBeLessThan(0.01);
+  });
+
+  it("a can thrown hard at a side wall comes back off it, and one only leaning on the wall just stops", () => {
+    // the fastest it moves away from the left wall, in the 30 frames after it was let go beside it, high above the floor
+    const away = (vx: number) => {
+      const b = newBody({ x: 0.2, y: 0.8, a: 0 }, vx, 0, 0, HW, HH, K());
+      let best = 0;
+      for (let i = 0; i < 30; i++) {
+        settleFrame(b, world(), K());
+        best = Math.max(best, b.vx);
+      }
+      return best;
+    };
+    expect(away(-2.5), "thrown hard, it leaves the wall at a good part of its speed (m/s)").toBeGreaterThan(0.5);
+    expect(away(-0.2), "only drifting up to it, it is not thrown back (m/s)").toBeLessThan(0.15);
   });
 });
