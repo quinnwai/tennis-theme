@@ -439,10 +439,19 @@ describe("Sound", () => {
   const RISING_BEFORE = 0.25; // soundRising before QWW-126
   const played = (lufs: number, volume: number) => lufs + 20 * Math.log10(volume);
 
-  it("plays the applause as loud as the hit, within 1 dB, by its loudest 400 ms (QWW-126)", () => {
-    const hit = played(LOUDEST_LUFS.hit, defaults.soundHit);
-    const applause = played(LOUDEST_LUFS.applause, defaults.soundApplause);
-    expect(Math.abs(applause - hit)).toBeLessThanOrEqual(1);
+  it("plays the applause at 0.1, about 2.5 dB over the hit, by its loudest 400 ms (QWW-131)", () => {
+    expect(defaults.soundApplause).toBe(0.1);
+    const over = played(LOUDEST_LUFS.applause, defaults.soundApplause) - played(LOUDEST_LUFS.hit, defaults.soundHit);
+    expect(over).toBeGreaterThanOrEqual(2);
+    expect(over).toBeLessThanOrEqual(3);
+  });
+
+  // QWW-131. Loudest 400 ms of the cheer's two files (same measure as above): successful-event.wav -27.8 LUFS, success-fx.wav -7.0 LUFS.
+  it("plays the cheer's second layer at 0.2, no more than 8 dB over the first, by their loudest 400 ms (QWW-131)", () => {
+    expect(defaults.cheerFxVolume).toBe(0.2);
+    expect(defaults.cheerVolume).toBe(0.95);
+    const over = played(-7.0, defaults.cheerFxVolume) - played(-27.8, defaults.cheerVolume);
+    expect(over).toBeLessThanOrEqual(8);
   });
 
   it("plays the rising pop 2.5 to 3.5 dB under where it was (QWW-126)", () => {
