@@ -58,9 +58,9 @@ export default defineConfig({
   projects: [
     // The desktop window the first draft was made for. e2e/phone.spec.ts is about phones only.
     { name: "chromium", testIgnore: /phone\.spec\.ts/, use: { browserName: "chromium", launchOptions } },
-    // Safari's engine, for the checks that must hold there: the pixels of the notebook's page arrows (e2e/notebook-arrows.spec.ts). Run it with
+    // Safari's engine, for the checks that must hold there: the pixels of the notebook's page arrows (e2e/notebook-arrows.spec.ts) and the icons' size when the canvas is not the size the window says (e2e/canvas-size.spec.ts). Run it with
     // `npx playwright install webkit` first (PLAYWRIGHT_BROWSERS_PATH=0, as in the npm scripts). WebKit has no way to mute: that spec plays nothing.
-    { name: "webkit", testMatch: /notebook-arrows\.spec\.ts/, use: { browserName: "webkit" } },
+    { name: "webkit", testMatch: /(notebook-arrows|canvas-size)\.spec\.ts/, use: { browserName: "webkit" } },
     // A phone held sideways, which is how it is played: every check of every spec runs here too, on a touch screen, plus the
     // phone checks in e2e/phone.spec.ts for a phone held sideways. (The groups of that file are told apart by their titles.)
     // The iPhone's window is the one iOS 26's Safari leaves: 750 by 280, which is what Quinn-Wai's iPhone showed (two rows of toolbar

@@ -13,7 +13,7 @@ export const test = base.extend<{ cpuThrottle: void; settleAfterNavigation: void
   cpuThrottle: [
     async ({ page }, use) => {
       const rate = Number(process.env.E2E_CPU_THROTTLE);
-      if (rate > 1) await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate });
+      if (rate > 1 && page.context().browser()?.browserType().name() === "chromium") await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate });
       await use();
     },
     { auto: true },
